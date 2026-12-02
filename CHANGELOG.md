@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.8.0](https://github.com/verana-labs/verana.io-website/compare/verana.io-website-v0.7.0...verana.io-website-v0.8.0) (2026-12-02)
+
+
+### Features
+
+* **infrastructure:** add the post-quantum roadmap section ([#108](https://github.com/verana-labs/verana.io-website/issues/108)) ([59a8f75](https://github.com/verana-labs/verana.io-website/commit/59a8f75e63b426c018291476b39862b9200ecca7))
+
+
+### Bug Fixes
+
+* **build:** survive extensionless Google Fonts URLs in next/font ([#109](https://github.com/verana-labs/verana.io-website/issues/109)) ([ae45853](https://github.com/verana-labs/verana.io-website/commit/ae4585342e8972e54e1ac7c0003a11b4e91dc2ff))
+
 ## [0.7.0](https://github.com/verana-labs/verana.io-website/compare/verana.io-website-v0.6.0...verana.io-website-v0.7.0) (2026-11-09)
 
 
