@@ -39,9 +39,10 @@ export type EcsCredential = {
   ecsSchemaVersion: string;
   credentialSchemaId: number;
   issuerParticipantId: number;
+  /** Set by withIssuers. The credential id is chosen by its signer and proves nothing. */
+  issuerDid?: string | null;
   ecosystemId: number;
   participantId: number;
-  /** Credential id; for an issued credential, "<issuer DID>#<uuid>". */
   id: string;
   issuedAtTime: string;
   validFrom: string | null;
@@ -56,10 +57,31 @@ export type LinkedPresentation = {
   serviceId: string;
   unresolvableCredentialIds?: string[];
   invalidCredentialIds?: string[];
+  vtcCredentials?: {
+    id: string;
+    credentialSchemaId: number;
+    ecosystemId: number;
+    participantId: number;
+    issuerParticipantId: number;
+  }[];
+};
+
+export type Participation = {
+  id: number;
+  role:
+    | "HOLDER"
+    | "ISSUER"
+    | "VERIFIER"
+    | "ISSUER_GRANTOR"
+    | "VERIFIER_GRANTOR"
+    | "ECOSYSTEM";
+  state: string;
+  credentialSchemaId: number;
+  ecosystemId: number;
 };
 
 /** Response of POST /v4/verifiable-trust/resolve with the sections this site
- *  requests (ecsCredentials, presentations). */
+ *  requests (ecsCredentials, participations, presentations). */
 export type Resolution = {
   did: string;
   trusted: boolean;
@@ -68,6 +90,7 @@ export type Resolution = {
   expiresAtTime: string | null;
   corporationId: number;
   ecsCredentials?: EcsCredential[];
+  participations?: Participation[];
   presentations?: LinkedPresentation[];
 };
 
@@ -107,6 +130,7 @@ export async function resolveDid(
     body: JSON.stringify({
       did,
       ecsCredentials: true,
+      participations: true,
       presentations: { unresolvableCredentialIds: true, invalidCredentialIds: true },
     }),
     ...(opts.fresh ? { cache: "no-store" as const } : { next: { revalidate: 600 } }),
@@ -115,6 +139,32 @@ export async function resolveDid(
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`indexer resolve failed: ${res.status}`);
   return (await res.json()) as Resolution;
+}
+
+export async function participantDid(id: number): Promise<string> {
+  const res = await fetch(`${INDEXER_URL}/v4/participant/get/${id}`, {
+    next: { revalidate: 600 },
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (!res.ok) throw new Error(`indexer participant ${id} failed: ${res.status}`);
+  const data = (await res.json()) as { participant?: { id?: number; did?: string } };
+  const did = data.participant?.did;
+  if (data.participant?.id !== id || !did?.startsWith("did:"))
+    throw new Error(`indexer participant ${id} has no DID`);
+  return did;
+}
+
+export async function withIssuers(r: Resolution): Promise<Resolution> {
+  if (!r.ecsCredentials) return r;
+  return {
+    ...r,
+    ecsCredentials: await Promise.all(
+      r.ecsCredentials.map(async (c) => ({
+        ...c,
+        issuerDid: await participantDid(c.issuerParticipantId).catch(() => null),
+      }))
+    ),
+  };
 }
 
 /** Every DID the indexer can resolve (IDX-VT-QRY-3), all pages. */
@@ -139,6 +189,14 @@ async function listIndexedDids(): Promise<string[]> {
   return dids;
 }
 
+export function isRootDidOf(did: string, host: string): boolean {
+  const parts = did.split(":");
+  if (parts[0] !== "did") return false;
+  if (parts[1] === "web") return parts.length === 3 && parts[2] === host;
+  if (parts[1] === "webvh") return parts.length === 4 && parts[3] === host;
+  return false;
+}
+
 /**
  * Resolve the service served at the root of `host`: the did:web:{host} or
  * did:webvh:{scid}:{host} DID the indexer knows. A did:webvh changes with
@@ -151,12 +209,7 @@ export async function resolveServiceHost(
   host: string,
   opts: { fresh?: boolean } = {}
 ): Promise<Resolution | null> {
-  const candidates = (await listIndexedDids()).filter((did) => {
-    const parts = did.split(":");
-    if (parts[1] === "web") return parts.length === 3 && parts[2] === host;
-    if (parts[1] === "webvh") return parts.length === 4 && parts[3] === host;
-    return false;
-  });
+  const candidates = (await listIndexedDids()).filter((did) => isRootDidOf(did, host));
   const resolved = await Promise.all(
     candidates.map((did) => resolveDid(did, 30_000, opts).catch(() => null))
   );
@@ -228,4 +281,11 @@ export async function getLatestTrustedEcosystems(
     }
   }
   return out;
+}
+
+export async function getUniqueTrustedEcosystems(): Promise<TrustedEcosystem[]> {
+  const all = await getLatestTrustedEcosystems(200, 200);
+  const byName = new Map<string, TrustedEcosystem>();
+  for (const e of all) if (!byName.has(e.name)) byName.set(e.name, e);
+  return [...byName.values()];
 }

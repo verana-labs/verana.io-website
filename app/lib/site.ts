@@ -4,6 +4,8 @@
 
 export const SITE_URL = "https://verana.io";
 
+export const PREVIEW_URL = process.env.SITE_PREVIEW_URL;
+
 export const SITE_NAME = "Verana";
 
 // Canonical descriptor (the hero headline, footer descriptor and OG-share
@@ -25,8 +27,11 @@ export const LINKS = {
   github: "https://github.com/verana-labs",
   docs: "https://docs.verana.io",
   playground: "https://playground.testnet.verana.network",
+  verandia: "https://playground.testnet.verana.network/usecases/verandia",
   foundation: "https://veranafoundation.org",
   council: "https://veranacouncil.org",
+  councilJoin: "https://veranacouncil.org/join",
+  workingGroups: "https://veranafoundation.org/working-groups",
   trustSpec: "https://verana-labs.github.io/verifiable-trust-spec/",
   roadmap: "https://github.com/verana-labs/verana-spec/blob/main/ROADMAP.md",
   vprSpec: "https://verana-labs.github.io/verifiable-trust-vpr-spec/",

@@ -1,0 +1,13 @@
+:where(.h2) {
+  font-size: clamp(2.375rem, 1.5rem + 3.2vw, 4.75rem);
+}
+:where(.h3) {
+  font-size: clamp(1.75rem, 1.35rem + 1.4vw, 2.625rem);
+}
+:where(.giant) {
+  font-size: clamp(3.25rem, 1rem + 9.6vw, 10.5rem);
+}
+.giant {
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+}
